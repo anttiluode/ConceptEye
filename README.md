@@ -92,12 +92,37 @@ Every part has a known relative:
 - **Mean shift** (Fukunaga and Hostetler, 1975), which slides to where the data is densest.
 - **Adaptive-bandwidth kernels**, whose width follows how crowded the spot is.
 - **Glimpse networks**, a moving foveated window over an image (Mnih et al., 2014).
-- **Activation patching and averaging** in language models.
+- **Activation patching and averaging** in language models. The write-back with an open question is a
+  **Patchscope** (Ghandeharioun et al., 2024; SelfIE, Chen et al., 2024 is similar): put a hidden state
+  into an inspection prompt and let the model say what it is. The J-lens is its linear cousin.
 
 What has not been tried, as far as we know, is the combination: the archived geometric neuron
 choosing the zoom of a window over a frozen model's concept space, with the model itself saying what
 the window holds. Whether it is better than a plain local average is exactly what the first test
-measures. No Qwen results are claimed yet.
+measures.
+
+## First results (Dec 13, Qwen3-1.7B, [runs/report.md](runs/report.md))
+
+16 of the 20 families had enough single-token members, so the test ran with 48 remembered items from 12
+families, 24 new members and 8 strangers.
+
+| New members | Kind | Name | Purity |
+|---|---:|---:|---:|
+| Cue alone | 0.88 | 1.00 | – |
+| 4 nearest + cue | 0.88 | 0.17 | 0.84 |
+| Oracle family | 0.92 | 0.00 | 1.00 |
+| Eye | 0.73 | 0.85 | 0.23 |
+| Eye, q replayed from another cue | 0.73 | 0.85 | 0.23 |
+
+- **The loop is a clock.** Replayed and shuffled zoom sequences give the same numbers; five of six
+  recorded flights have identical q at every tick. The archived coupler does not listen to what it sees.
+- **No room to help.** The cue alone already gives Qwen both the kind and the name (0.88 and 1.00; 1.00
+  and 1.00 for strangers). Qwen knows what a potato is.
+- **The eye's hover is blurrier than a plain local average** (purity 0.23 vs 0.84): about 8 things in
+  view at block 8, mostly outside the family, held together by the cue's 35% weight.
+- **What Qwen says unprompted climbs one level.** Asked the kind of a blended view, its top word is often
+  the level above the family (vegetable views: *plant*; drinks: *liquid*; clothing and buildings:
+  *object*). Asked the name, it often gives the family (*tool*, *vegetable*) instead of the item.
 
 ## Files
 
