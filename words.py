@@ -5,7 +5,8 @@ unlabeled vectors. Every word must be one Qwen token where it stands in "Item: <
 keeps the first single-token members of each family (up to KEEP) and reports what it dropped.
 
 Family names are what we listen for when Qwen is asked what kind of thing it holds. The first name
-is the family key; later names are accepted synonyms.
+is the family key; later names are accepted synonyms. Words that name a level above a family
+(animal, plant, object, game) are not synonyms: "animal" for a cod would otherwise score as mammal.
 """
 
 FAMILIES = {
@@ -16,7 +17,7 @@ FAMILIES = {
     "bird": (["bird"], ["sparrow", "eagle", "owl", "crow", "parrot", "pigeon", "swan", "duck"]),
     "fish": (["fish"], ["salmon", "shark", "trout", "tuna", "cod", "carp", "herring", "eel"]),
     "insect": (["insect", "bug"], ["ant", "bee", "beetle", "butterfly", "mosquito", "wasp", "moth", "termite"]),
-    "mammal": (["mammal", "animal"], ["dog", "cow", "horse", "goat", "sheep", "cat", "pig", "rabbit", "lion", "tiger"]),
+    "mammal": (["mammal"], ["dog", "cow", "horse", "goat", "sheep", "cat", "pig", "rabbit", "lion", "tiger"]),
     "tool": (["tool"], ["hammer", "wrench", "drill", "shovel", "axe", "chisel", "rake", "spade"]),
     "vehicle": (["vehicle", "transport"], ["car", "bus", "truck", "bicycle", "train", "tractor", "van", "taxi"]),
     "instrument": (["instrument"], ["guitar", "piano", "violin", "drum", "flute", "trumpet", "harp", "cello"]),
@@ -26,7 +27,7 @@ FAMILIES = {
     "metal": (["metal"], ["iron", "copper", "gold", "silver", "steel", "tin", "zinc", "aluminum"]),
     "weather": (["weather"], ["rain", "snow", "wind", "storm", "fog", "hail", "thunder", "frost"]),
     "building": (["building"], ["house", "church", "tower", "castle", "barn", "hospital", "school", "temple"]),
-    "sport": (["sport", "game"], ["football", "tennis", "golf", "hockey", "rugby", "boxing", "cricket", "baseball"]),
+    "sport": (["sport"], ["football", "tennis", "golf", "hockey", "rugby", "boxing", "cricket", "baseball"]),
     "weapon": (["weapon"], ["sword", "spear", "gun", "rifle", "bow", "dagger", "cannon", "pistol"]),
     "gem": (["gem", "gemstone", "jewel"], ["diamond", "ruby", "emerald", "pearl", "sapphire", "opal", "jade", "topaz"]),
 }

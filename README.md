@@ -103,6 +103,11 @@ measures.
 
 ## First results (Dec 13, Qwen3-1.7B, [runs/report.md](runs/report.md))
 
+Two scoring bugs, found by Neon after this run and fixed since: the calibration baseline asked the plain
+slot the literal words "kind" and "name" instead of the two questions, and "animal" counted as a name
+for mammals (so a cod read as *animal* scored as mammal). Re-run `run.py` (no new harvest needed)
+before trusting the kind and name columns below. Purity and the clock finding do not depend on them.
+
 16 of the 20 families had enough single-token members, so the test ran with 48 remembered items from 12
 families, 24 new members and 8 strangers.
 

@@ -68,9 +68,11 @@ class Speaker:
     def __init__(self, lm, H):
         self.lm, self.H = lm, H
         self.fams = H["families"]
-        self.fam_ids = [H["name_ids"][f] for f in self.fams]
+        # Family names from words.py (not the harvest), so a fixed synonym list needs no new harvest.
+        self.fam_ids = [sorted({i for a in W.FAMILIES[f][0] for i in lm.word_ids(a)}) for f in self.fams]
         self.word_ids = [H["word_ids"][w] for w in H["words"]]
-        self.base = {q: lm.plain(q) for q in ("kind", "name")}
+        from qwen import KIND, NAME
+        self.base = {"kind": lm.plain(KIND), "name": lm.plain(NAME)}   # Dec 13 fix: was plain("kind")
 
     def _lse(self, lp, ids):
         return np.logaddexp.reduce(lp[..., ids], axis=-1) if ids else np.full(lp.shape[:-1], -np.inf)
