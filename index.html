@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ConceptEye</title>
+<style>
+:root {
+  --bg: #f6f4ef; --panel: #ffffff; --ink: #1d1d1b; --muted: #6b6a64; --line: #dedbd2;
+  --eye: #d2491f; --eye-soft: rgba(210, 73, 31, 0.14); --beat: #2f6fd6; --dot: #9a978d;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #121211; --panel: #1b1b19; --ink: #ecebe6; --muted: #9b998f; --line: #2e2d2a;
+    --eye: #ff7a45; --eye-soft: rgba(255, 122, 69, 0.16); --beat: #6aa3ff; --dot: #6d6b64;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #121211; --panel: #1b1b19; --ink: #ecebe6; --muted: #9b998f; --line: #2e2d2a;
+  --eye: #ff7a45; --eye-soft: rgba(255, 122, 69, 0.16); --beat: #6aa3ff; --dot: #6d6b64;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink);
+  font: 15px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+header { padding: 20px 16px 8px; max-width: 1180px; margin: 0 auto; }
+h1 { font-size: 22px; margin: 0 0 4px; letter-spacing: -0.01em; }
+header p { margin: 0; color: var(--muted); max-width: 70ch; }
+main { max-width: 1180px; margin: 0 auto; padding: 8px 16px 32px; display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; }
+@media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+#mapwrap { position: relative; aspect-ratio: 4 / 3; min-height: 280px; }
+@media (max-width: 860px) { #mapwrap { aspect-ratio: 1 / 1; } }
+canvas { display: block; width: 100%; height: 100%; }
+#side { padding: 14px; display: flex; flex-direction: column; gap: 14px; }
+label.small { font-size: 12px; color: var(--muted); display: block; margin-bottom: 4px; }
+select, button, input[type=range] { width: 100%; }
+select, button { font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line);
+  border-radius: 8px; padding: 7px 9px; }
+button { cursor: pointer; }
+.row { display: flex; gap: 8px; }
+.row > * { flex: 1; }
+.says { border-top: 1px solid var(--line); padding-top: 12px; }
+.says .k { font-size: 12px; color: var(--muted); }
+.says .v { font-size: 26px; font-weight: 650; letter-spacing: -0.01em; min-height: 36px; }
+.says .raw { font-size: 12px; color: var(--muted); }
+#strip { height: 90px; }
+.stat { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 13px; }
+#empty { padding: 16px; color: var(--muted); }
+#empty code { background: var(--bg); padding: 1px 5px; border-radius: 4px; }
+footer { max-width: 1180px; margin: 0 auto; padding: 0 16px 24px; color: var(--muted); font-size: 13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>ConceptEye</h1>
+  <p>An eye flying through frozen Qwen's concepts. The archived ecg.json loop sets how much the eye takes in;
+  what it sees is written back into Qwen, which says what kind of thing it holds and which thing it is.</p>
+</header>
+<main>
+  <div>
+    <div class="card" id="mapwrap"><canvas id="map"></canvas></div>
+    <div class="card" style="margin-top:12px"><canvas id="strip"></canvas></div>
+  </div>
+  <div class="card" id="side">
+    <div id="empty" hidden>
+      No flight data yet. Run <code>python run.py</code>, then open this page through a local server
+      (<code>python -m http.server</code>) or load <code>runs/flight.json</code> here:
+      <input type="file" id="file" accept=".json" style="margin-top:8px">
+    </div>
+    <div id="controls" hidden>
+      <div>
+        <label class="small" for="pick">Flight</label>
+        <select id="pick"></select>
+      </div>
+      <div class="row">
+        <button id="play">Pause</button>
+        <select id="speed" aria-label="Speed">
+          <option value="4">Slow</option><option value="10" selected>Normal</option><option value="25">Fast</option>
+        </select>
+      </div>
+      <div>
+        <label class="small" for="tick">Tick <span id="tickn">0</span></label>
+        <input type="range" id="tick" min="0" max="0" value="0">
+      </div>
+      <div class="says">
+        <div class="k">What kind of thing is it?</div>
+        <div class="v" id="kind">–</div>
+        <div class="raw" id="kindraw"></div>
+      </div>
+      <div class="says">
+        <div class="k">What is it?</div>
+        <div class="v" id="name">–</div>
+        <div class="raw" id="nameraw"></div>
+      </div>
+      <div class="says stat" id="stat"></div>
+    </div>
+  </div>
+</main>
+<footer>Dots are the words; filled dots are in the eye's memory, rings are things it has never seen. The halo grows
+with how many things are in view. Colour shows the family, which the eye never sees.
+The strip below the map is the square size q: the blink up to blind and down to the finest view is the loop's beat.</footer>
+<script>
+const $ = (id) => document.getElementById(id);
+let D = null, F = null, k = 0, playing = true, acc = 0, last = 0;
+const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+
+function famColor(i, n) {
+  const h = Math.round((i * 360) / n + 20) % 360;
+  const dark = matchMedia("(prefers-color-scheme: dark)").matches &&
+               document.documentElement.dataset.theme !== "light";
+  return `hsl(${h} ${dark ? 55 : 50}% ${dark ? 62 : 46}%)`;
+}
+
+function start(data) {
+  D = data;
+  $("empty").hidden = true; $("controls").hidden = false;
+  D.fi = D.family.map((f) => D.families.indexOf(f));
+  D.mem = new Set(D.memory);
+  $("pick").innerHTML = D.flights.map((f, i) => `<option value="${i}">${f.name}</option>`).join("");
+  choose(0);
+  requestAnimationFrame(loop);
+}
+
+function choose(i) {
+  F = D.flights[i]; k = 0;
+  $("tick").max = F.ticks.length - 1;
+  draw();
+}
+
+function size(cv) {
+  const r = cv.getBoundingClientRect(), s = devicePixelRatio || 1;
+  if (cv.width !== Math.round(r.width * s) || cv.height !== Math.round(r.height * s)) {
+    cv.width = Math.round(r.width * s); cv.height = Math.round(r.height * s);
+  }
+  const g = cv.getContext("2d"); g.setTransform(s, 0, 0, s, 0, 0);
+  return [g, r.width, r.height];
+}
+
+function draw() {
+  if (!F) return;
+  const t = F.ticks[k];
+  const [g, w, h] = size($("map"));
+  const pad = 28, S = Math.min(w, h) / 2 - pad;
+  const X = (p) => w / 2 + p[0] * S, Y = (p) => h / 2 - p[1] * S;
+  g.clearRect(0, 0, w, h);
+  // halo: grows with how much is in view
+  const n = t.n == null ? null : t.n;
+  const cx = X(t.c), cy = Y(t.c);
+  const R = n == null ? Math.min(w, h) * 0.48 : 10 + 9 * Math.sqrt(n);
+  g.fillStyle = css("--eye-soft"); g.beginPath(); g.arc(cx, cy, R, 0, 7); g.fill();
+  // lines to what is in view
+  for (const [i, wt] of t.top) {
+    g.strokeStyle = css("--eye"); g.globalAlpha = Math.min(1, 0.15 + wt * 1.6); g.lineWidth = 1 + 3 * wt;
+    g.beginPath(); g.moveTo(cx, cy); g.lineTo(X(D.xy[i]), Y(D.xy[i])); g.stroke();
+  }
+  g.globalAlpha = 1;
+  // words
+  g.font = "11px ui-sans-serif, system-ui, sans-serif"; g.textBaseline = "middle";
+  const inview = new Set(t.top.map((a) => a[0]));
+  D.words.forEach((wd, i) => {
+    const x = X(D.xy[i]), y = Y(D.xy[i]), col = famColor(D.fi[i], D.families.length);
+    g.strokeStyle = col; g.fillStyle = col; g.lineWidth = 1.5;
+    g.beginPath(); g.arc(x, y, i === t.cue ? 6 : 3.5, 0, 7);
+    D.mem.has(i) ? g.fill() : g.stroke();
+    g.fillStyle = inview.has(i) || i === t.cue ? css("--ink") : css("--muted");
+    g.globalAlpha = inview.has(i) || i === t.cue ? 1 : 0.55;
+    g.fillText(wd, x + 6, y);
+    g.globalAlpha = 1;
+  });
+  // the eye itself
+  g.fillStyle = css("--eye"); g.beginPath(); g.arc(cx, cy, 5, 0, 7); g.fill();
+  // text
+  $("tick").value = k; $("tickn").textContent = k;
+  $("kind").textContent = t.kind ?? "…";
+  $("kindraw").textContent = t.kind_said ? `top word: “${t.kind_said}”` : "not asked this tick";
+  $("name").textContent = t.name ?? "…";
+  $("nameraw").textContent = t.name_said ? `top word: “${t.name_said}”` : "";
+  const view = n == null ? "blind (everything at once)" : `${n.toFixed(1)} things in view`;
+  $("stat").textContent = `q = ${t.q} · ${view} · looking at ${D.words[t.cue]}`;
+  strip();
+}
+
+function strip() {
+  const [g, w, h] = size($("strip"));
+  g.clearRect(0, 0, w, h);
+  const T = F.ticks, n = T.length, x = (i) => 8 + (i / (n - 1)) * (w - 16);
+  const y = (q) => h - 10 - ((Math.max(-20, Math.min(90, q)) + 20) / 110) * (h - 20);
+  g.strokeStyle = css("--line"); g.lineWidth = 1;
+  for (const q of [5, 64]) { g.beginPath(); g.moveTo(8, y(q)); g.lineTo(w - 8, y(q)); g.stroke(); }
+  g.fillStyle = css("--muted"); g.font = "10px ui-sans-serif, system-ui, sans-serif";
+  g.fillText("blind", w - 34, y(64) - 6); g.fillText("finest", w - 38, y(5) + 9);
+  g.strokeStyle = css("--eye"); g.lineWidth = 1.5; g.beginPath();
+  T.forEach((t, i) => (i ? g.lineTo(x(i), y(t.q)) : g.moveTo(x(i), y(t.q)))); g.stroke();
+  g.fillStyle = css("--beat");
+  T.forEach((t, i) => { if (t.beat) { g.fillRect(x(i) - 1, 4, 2, 6); } });
+  g.strokeStyle = css("--ink"); g.beginPath(); g.moveTo(x(k), 0); g.lineTo(x(k), h); g.stroke();
+}
+
+function loop(ts) {
+  if (playing && F) {
+    acc += ((ts - last) / 1000) * Number($("speed").value);
+    if (acc >= 1) { k = (k + Math.floor(acc)) % F.ticks.length; acc %= 1; draw(); }
+  }
+  last = ts; requestAnimationFrame(loop);
+}
+
+$("pick").onchange = (e) => choose(Number(e.target.value));
+$("play").onclick = () => { playing = !playing; $("play").textContent = playing ? "Pause" : "Play"; };
+$("tick").oninput = (e) => { k = Number(e.target.value); draw(); };
+$("file").onchange = async (e) => start(JSON.parse(await e.target.files[0].text()));
+addEventListener("resize", draw);
+fetch("runs/flight.json").then((r) => (r.ok ? r.json() : Promise.reject())).then(start)
+  .catch(() => { $("empty").hidden = false; });
+</script>
+</body>
+</html>
