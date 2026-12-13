@@ -1,5 +1,8 @@
 # ConceptEye
 
+![pic](pic.png)
+
+
 An eye that flies through a frozen language model's concepts.
 
 The original geometric neuron (the Perception Lab `ecg.json` loop) was a homeostatic coupler setting
